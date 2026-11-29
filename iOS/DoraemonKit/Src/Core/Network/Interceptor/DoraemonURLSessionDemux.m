@@ -126,15 +126,17 @@
     return task;
 }
 
-- (DoraemonURLSessionDemuxTaskInfo *)taskInfoForTask:(NSURLSessionTask *)task{
-    DoraemonURLSessionDemuxTaskInfo *result;
-    
-    assert(task != nil);
-    
+- (DoraemonURLSessionDemuxTaskInfo *)registeredTaskInfoForTask:(NSURLSessionTask *)task {
+    if (!task) return nil;
     @synchronized (self) {
-        result = self.taskInfoByTaskID[@(task.taskIdentifier)];
-        assert(result != nil);
+        return self.taskInfoByTaskID[@(task.taskIdentifier)];
     }
+}
+
+- (DoraemonURLSessionDemuxTaskInfo *)taskInfoForTask:(NSURLSessionTask *)task{
+    assert(task != nil);
+    DoraemonURLSessionDemuxTaskInfo *result = [self registeredTaskInfoForTask:task];
+    assert(result != nil);
     return result;
 }
 
@@ -166,9 +168,8 @@
 }
 
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task needNewBodyStream:(void (^)(NSInputStream *bodyStream))completionHandler{
-    DoraemonURLSessionDemuxTaskInfo *taskInfo;
-    
-    taskInfo = [self taskInfoForTask:task];
+    // A late request for a body stream can arrive after the task's registration was removed.
+    DoraemonURLSessionDemuxTaskInfo *taskInfo = [self registeredTaskInfoForTask:task];
     if ([taskInfo.delegate respondsToSelector:@selector(URLSession:task:needNewBodyStream:)]) {
         [taskInfo performBlock:^{
             [taskInfo.delegate URLSession:session task:task needNewBodyStream:completionHandler];
